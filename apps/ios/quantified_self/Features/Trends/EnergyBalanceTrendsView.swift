@@ -3,6 +3,7 @@ import SwiftUI
 
 struct EnergyBalanceTrendsView: View {
     let balances: [DailyEnergyBalance]
+    let range: NutritionTrendRange
     let healthStatus: HealthDataStatus
     let weightStatus: HealthDataStatus
     let weightComparison: WeightBalanceComparison?
@@ -21,6 +22,16 @@ struct EnergyBalanceTrendsView: View {
         PersonalEnergyBalanceCalculator.averageBalanceKilocalories(
             for: balances,
             dailyAdjustmentKilocalories: personalDailyAdjustment
+        )
+    }
+
+    private var chartPoints: [EnergyBalanceChartPoint] {
+        EnergyBalanceChartBuilder.makePoints(
+            balances: balances,
+            range: range,
+            dailyAdjustmentKilocalories: personalDailyAdjustment,
+            currentDayForecastKilocalories: currentDayForecastBalanceKilocalories,
+            calendar: .autoupdatingCurrent
         )
     }
 
@@ -123,14 +134,22 @@ struct EnergyBalanceTrendsView: View {
                 Chart {
                     RuleMark(y: .value("Ausgeglichen", 0))
                         .foregroundStyle(.secondary)
-                    ForEach(displayedBalances) { balance in
-                        if let value = displayedBalanceKilocalories(for: balance) {
+                    ForEach(chartPoints) { point in
+                        let value = point.averageKilocalories
+                        if range == .year {
                             BarMark(
-                                x: .value("Tag", balance.date, unit: .day),
+                                x: .value("Woche", point.date, unit: .weekOfYear),
                                 y: .value("Bilanz", value)
                             )
                             .foregroundStyle(value < 0 ? Color.blue : Color.orange)
-                            .opacity(balance.isCurrentDay || balance.completeness != .complete ? 0.55 : 1)
+                            .opacity(point.isProvisional ? 0.55 : 1)
+                        } else {
+                            BarMark(
+                                x: .value("Tag", point.date, unit: .day),
+                                y: .value("Bilanz", value)
+                            )
+                            .foregroundStyle(value < 0 ? Color.blue : Color.orange)
+                            .opacity(point.isProvisional ? 0.55 : 1)
                         }
                     }
                 }
@@ -145,7 +164,7 @@ struct EnergyBalanceTrendsView: View {
                     }
                 }
                 .frame(height: 220)
-                .accessibilityLabel("Energiebilanz im gewählten Zeitraum")
+                .accessibilityLabel(chartAccessibilityLabel)
                 .accessibilityValue(chartAccessibilityValue)
                 .accessibilityIdentifier("balance.chart")
 
@@ -176,6 +195,10 @@ struct EnergyBalanceTrendsView: View {
                     LabeledContent(
                         "Darstellung",
                         value: personalDailyAdjustment == nil ? "Erfasste Schätzung" : "Persönlich angepasst"
+                    )
+                    LabeledContent(
+                        "Grafik",
+                        value: range == .year ? "Ø Tagesbilanz pro Woche" : "Tagesbilanz"
                     )
                     if let adjustment = personalDailyAdjustment {
                         LabeledContent(
@@ -266,12 +289,11 @@ struct EnergyBalanceTrendsView: View {
         }
     }
 
-    private func displayedBalanceKilocalories(for balance: DailyEnergyBalance) -> Double? {
-        PersonalEnergyBalanceCalculator.balanceKilocalories(
-            for: balance,
-            dailyAdjustmentKilocalories: personalDailyAdjustment,
-            currentDayForecastKilocalories: currentDayForecastBalanceKilocalories
-        )
+    private var chartAccessibilityLabel: String {
+        if range == .year {
+            return "Durchschnittliche tägliche Energiebilanz nach Kalenderwoche"
+        }
+        return "Energiebilanz nach Tag im gewählten Zeitraum"
     }
 
     private var emptyDescription: String {

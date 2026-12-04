@@ -72,6 +72,7 @@ struct NutritionTrendsContainer: View {
                 rangePicker
                 EnergyBalanceTrendsView(
                     balances: balanceRange == range ? balances : [],
+                    range: range,
                     healthStatus: healthMetrics.energyStatus,
                     weightStatus: healthMetrics.weightStatus,
                     weightComparison: balanceRange == range ? weightComparison : nil,
