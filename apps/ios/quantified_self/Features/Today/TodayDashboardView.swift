@@ -150,7 +150,7 @@ struct TodayDashboardView: View {
                 mealsSection
             }
             .padding(.horizontal, QuantLayout.pageInset)
-            .padding(.bottom, 96)
+            .padding(.bottom, QuantLayout.sectionSpacing)
         }
         .background(Color(.systemGroupedBackground))
         .navigationTitle("Heute")
@@ -757,19 +757,24 @@ struct TodayDashboardView: View {
     }
 
     private var addFoodButton: some View {
-        Button(action: onAddFood) {
-            Label("Essen hinzufügen", systemImage: "camera.fill")
-                .font(.headline)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 14)
+        HStack {
+            Spacer()
+            Button(action: onAddFood) {
+                Label("Essen", systemImage: "camera.fill")
+                    .font(.headline)
+                    .padding(.horizontal, 8)
+                    .frame(minHeight: 48)
+            }
+            .buttonStyle(.borderedProminent)
+            .buttonBorderShape(.capsule)
+            .controlSize(.regular)
+            .shadow(color: .black.opacity(0.16), radius: 8, y: 4)
+            .accessibilityLabel("Essen hinzufügen")
+            .accessibilityHint("Öffnet die Erfassung einer neuen Mahlzeit")
+            .accessibilityIdentifier("today.addFood")
         }
-        .buttonStyle(.borderedProminent)
-        .controlSize(.large)
-        .padding(.horizontal)
-        .padding(.vertical, 10)
-        .background(.bar)
-        .accessibilityHint("Öffnet die Erfassung einer neuen Mahlzeit")
-        .accessibilityIdentifier("today.addFood")
+        .padding(.horizontal, QuantLayout.pageInset)
+        .padding(.vertical, 8)
     }
 
     private var remainingColor: Color {

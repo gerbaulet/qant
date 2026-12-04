@@ -60,6 +60,20 @@ final class QuantUITests: XCTestCase {
     }
 
     @MainActor
+    func testAddFoodButtonUsesCompactTrailingLayout() throws {
+        let app = XCUIApplication()
+        app.launchArguments.append("--ui-testing")
+        app.launch()
+
+        let button = app.buttons["today.addFood"]
+        XCTAssertTrue(button.waitForExistence(timeout: 3))
+        XCTAssertEqual(button.label, "Essen hinzufügen")
+        XCTAssertGreaterThanOrEqual(button.frame.height, 44)
+        XCTAssertLessThan(button.frame.width, app.frame.width * 0.6)
+        XCTAssertGreaterThan(button.frame.midX, app.frame.midX)
+    }
+
+    @MainActor
     func testShowsEnergyBalanceTableWithoutIntakeOrExpenditure() throws {
         let app = XCUIApplication()
         app.launchArguments.append("--ui-testing")
