@@ -285,6 +285,40 @@ struct NutritionTrendsBuilderTests {
         #expect(trend.averagePoints.map(\.value) == [0, 300, 450, 650, 650])
     }
 
+    @Test("Daily average gives the selected weekday double weight")
+    func dailyAverageWeightsSelectedWeekday() {
+        let today = date(2026, 8, 24, 14)
+        let priorMonday = meal(
+            at: date(2026, 8, 17, 8),
+            state: .confirmed,
+            energy: 600,
+            protein: 30
+        )
+        let sunday = meal(
+            at: date(2026, 8, 23, 10),
+            state: .confirmed,
+            energy: 300,
+            protein: 15
+        )
+        let saturday = meal(
+            at: date(2026, 8, 22, 18),
+            state: .confirmed,
+            energy: 300,
+            protein: 15
+        )
+
+        let trend = NutritionTrendsBuilder.makeDailyCumulativeTrend(
+            for: today,
+            nutrient: .energy,
+            meals: [priorMonday, sunday, saturday],
+            calendar: calendar
+        )
+
+        #expect(trend.averageDayCount == 3)
+        #expect(trend.averagePoints.map(\.hour) == [0, 8, 10, 18, 24])
+        #expect(trend.averagePoints.map(\.value) == [0, 300, 375, 450, 450])
+    }
+
     @Test("Daily average includes only the latest 90 recorded days")
     func dailyAverageLimitsRecordedDays() {
         let reference = date(2026, 8, 23, 14)

@@ -254,12 +254,17 @@ enum NutritionTrendsBuilder {
                 CumulativeNutritionTrendPoint(hour: min(actualEndHour, 24), value: 0),
             ]
             : [CumulativeNutritionTrendPoint(hour: 0, value: 0)]
+        let historicalDayWeights = weekdayWeights(
+            for: recordedDaySet,
+            selectedDay: selectedDay.start,
+            calendar: calendar
+        )
         return DailyCumulativeNutritionTrend(
             actualPoints: actualPoints.isEmpty ? emptyActualPoints : actualPoints,
-            averagePoints: cumulativePoints(
+            averagePoints: weightedCumulativePoints(
                 meals: averageMeals,
                 nutrient: nutrient,
-                divisor: max(Double(recordedDaySet.count), 1),
+                weightsByDay: historicalDayWeights,
                 endHour: 24,
                 calendar: calendar,
                 portionMultipliers: portionMultipliers,
@@ -341,11 +346,11 @@ enum NutritionTrendsBuilder {
         activeRevisions: ActiveMealRevisionSnapshot
     ) -> [CumulativeNutritionTrendPoint] {
         guard recordedDays.count >= 3 else { return [] }
-        let selectedWeekday = calendar.component(.weekday, from: selectedDay)
-        let weightsByDay = Dictionary(uniqueKeysWithValues: recordedDays.map { day in
-            let weight = calendar.component(.weekday, from: day) == selectedWeekday ? 2.0 : 1.0
-            return (day, weight)
-        })
+        let weightsByDay = weekdayWeights(
+            for: recordedDays,
+            selectedDay: selectedDay,
+            calendar: calendar
+        )
         let totalWeight = weightsByDay.values.reduce(0, +)
         guard totalWeight > 0 else { return [] }
 
@@ -401,11 +406,11 @@ enum NutritionTrendsBuilder {
         activeRevisions: ActiveMealRevisionSnapshot
     ) -> [CumulativeNutritionTrendPoint] {
         guard recordedDays.count >= 3 else { return [] }
-        let selectedWeekday = calendar.component(.weekday, from: selectedDay)
-        let weightsByDay = Dictionary(uniqueKeysWithValues: recordedDays.map { day in
-            let weight = calendar.component(.weekday, from: day) == selectedWeekday ? 2.0 : 1.0
-            return (day, weight)
-        })
+        let weightsByDay = weekdayWeights(
+            for: recordedDays,
+            selectedDay: selectedDay,
+            calendar: calendar
+        )
         let totalWeight = weightsByDay.values.reduce(0, +)
         guard totalWeight > 0 else { return [] }
 
@@ -588,6 +593,61 @@ enum NutritionTrendsBuilder {
             ))
         }
         return points
+    }
+
+    private static func weightedCumulativePoints(
+        meals: [Meal],
+        nutrient: NutrientIdentifier,
+        weightsByDay: [Date: Double],
+        endHour: Double,
+        calendar: Calendar,
+        portionMultipliers: PortionMultiplierSnapshot,
+        activeRevisions: ActiveMealRevisionSnapshot
+    ) -> [CumulativeNutritionTrendPoint] {
+        let totalWeight = weightsByDay.values.reduce(0, +)
+        guard !meals.isEmpty, totalWeight > 0 else { return [] }
+
+        var valuesByHour: [Double: Double] = [:]
+        for meal in meals {
+            let day = calendar.startOfDay(for: meal.timestamp)
+            guard let dayWeight = weightsByDay[day],
+                  let revision = activeRevisions.revision(for: meal),
+                  let value = portionMultipliers.scaledValue(
+                    for: nutrient,
+                    in: revision
+                  ) else {
+                continue
+            }
+            valuesByHour[localHour(for: meal.timestamp, calendar: calendar), default: 0] +=
+                value * dayWeight / totalWeight
+        }
+
+        var cumulativeValue = 0.0
+        var points = [CumulativeNutritionTrendPoint(hour: 0, value: 0)]
+        for hour in valuesByHour.keys.sorted() {
+            cumulativeValue += valuesByHour[hour, default: 0]
+            points.append(CumulativeNutritionTrendPoint(hour: hour, value: cumulativeValue))
+        }
+        let finalHour = max(endHour, valuesByHour.keys.max() ?? 0)
+        if points.last?.hour != finalHour {
+            points.append(CumulativeNutritionTrendPoint(
+                hour: finalHour,
+                value: cumulativeValue
+            ))
+        }
+        return points
+    }
+
+    private static func weekdayWeights(
+        for recordedDays: Set<Date>,
+        selectedDay: Date,
+        calendar: Calendar
+    ) -> [Date: Double] {
+        let selectedWeekday = calendar.component(.weekday, from: selectedDay)
+        return Dictionary(uniqueKeysWithValues: recordedDays.map { day in
+            let weight = calendar.component(.weekday, from: day) == selectedWeekday ? 2.0 : 1.0
+            return (day, weight)
+        })
     }
 
     private static func localHour(for date: Date, calendar: Calendar) -> Double {
